@@ -1,0 +1,1065 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src data:; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="EnvGuard is a private, offline-first .env security auditor and safe .env.example generator.">
+  <title>EnvGuard — Offline .env Security Auditor</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #080E1D;
+      --panel: #101A2D;
+      --panel-raised: #15233D;
+      --panel-input: #0d1117;
+      --line: #263b5d;
+      --line-soft: rgba(143, 213, 255, .12);
+      --text: #e8f1ff;
+      --text-soft: #a8bbd8;
+      --text-muted: #7489aa;
+      --blue: #3277FF;
+      --blue-bright: #8FD5FF;
+      --blue-wash: rgba(50, 119, 255, .14);
+      --green: #63d6a2;
+      --amber: #ffca72;
+      --red: #ff7185;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 18px;
+      --shadow: 0 18px 48px rgba(0, 0, 0, .34);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { min-height: 100%; background: var(--canvas); }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 86% -10%, rgba(50, 119, 255, .17), transparent 36rem),
+        radial-gradient(ellipse at 0% 40%, rgba(143, 213, 255, .055), transparent 28rem),
+        var(--canvas);
+      font: 14px/1.55 var(--sans);
+    }
+    button, textarea { font: inherit; }
+    button { color: inherit; }
+    :focus-visible { outline: 2px solid var(--blue-bright); outline-offset: 3px; }
+    ::selection { color: #fff; background: rgba(50, 119, 255, .55); }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #294064; border: 2px solid var(--canvas); border-radius: 99px; }
+
+    .topbar {
+      position: sticky;
+      z-index: 4;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      padding: 0 max(24px, calc((100vw - 1200px) / 2));
+      border-bottom: 1px solid rgba(143, 213, 255, .11);
+      background: rgba(8, 14, 29, .86);
+      backdrop-filter: blur(18px);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; color: var(--text); text-decoration: none; }
+    .brand-mark {
+      display: grid;
+      width: 36px;
+      height: 36px;
+      place-items: center;
+      border: 1px solid rgba(143, 213, 255, .36);
+      border-radius: 11px;
+      background: linear-gradient(145deg, rgba(50, 119, 255, .34), rgba(21, 35, 61, .8));
+      box-shadow: inset 0 1px rgba(255,255,255,.12), 0 5px 18px rgba(50,119,255,.14);
+    }
+    .brand-mark svg { width: 20px; height: 20px; }
+    .brand-name { font-size: 16px; font-weight: 750; letter-spacing: -.035em; }
+    .brand-name span { color: var(--blue-bright); }
+    .local-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      border: 1px solid rgba(99, 214, 162, .25);
+      border-radius: 99px;
+      color: #a7f2ce;
+      background: rgba(37, 119, 89, .14);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .075em;
+      text-transform: uppercase;
+    }
+    .local-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px rgba(99,214,162,.7); }
+
+    .shell { width: min(1200px, calc(100% - 48px)); margin: 0 auto; padding: 47px 0 72px; }
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; }
+    .eyebrow { margin: 0 0 11px; color: var(--blue-bright); font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 46px); line-height: 1.08; letter-spacing: -.052em; }
+    .hero-copy { max-width: 700px; margin: 13px 0 0; color: var(--text-soft); font-size: 15px; }
+    .hero-stamp {
+      display: flex;
+      min-width: 156px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: 11px;
+    }
+    .hero-stamp strong { color: var(--text-soft); font-size: 12px; }
+
+    .privacy-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin: 0 0 23px;
+      padding: 13px 16px;
+      border: 1px solid rgba(143, 213, 255, .22);
+      border-radius: var(--r-md);
+      background: linear-gradient(100deg, rgba(50,119,255,.12), rgba(21,35,61,.38));
+      color: var(--text-soft);
+    }
+    .privacy-banner svg { flex: 0 0 auto; width: 19px; margin-top: 1px; color: var(--blue-bright); }
+    .privacy-banner strong { color: var(--text); }
+
+    .tabs {
+      display: flex;
+      gap: 5px;
+      width: max-content;
+      max-width: 100%;
+      margin-bottom: 19px;
+      padding: 5px;
+      overflow-x: auto;
+      border: 1px solid var(--line-soft);
+      border-radius: 13px;
+      background: rgba(13, 17, 23, .62);
+    }
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 0 14px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      color: var(--text-muted);
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: color .16s ease, background .16s ease, border-color .16s ease;
+    }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { border-color: rgba(143,213,255,.18); color: #fff; background: linear-gradient(180deg, rgba(50,119,255,.24), rgba(50,119,255,.12)); box-shadow: inset 0 1px rgba(255,255,255,.07); }
+    .tab svg { width: 15px; height: 15px; }
+    .tab-panel[hidden] { display: none; }
+
+    .grid-main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, .75fr); gap: 17px; align-items: stretch; }
+    .card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid rgba(143,213,255,.13);
+      border-radius: var(--r-lg);
+      background: linear-gradient(145deg, rgba(16,26,45,.96), rgba(12,21,37,.96));
+      box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 15px;
+      padding: 19px 21px 16px;
+      border-bottom: 1px solid rgba(143,213,255,.1);
+    }
+    .card-title { margin: 0; font-size: 14px; font-weight: 750; letter-spacing: -.01em; }
+    .card-subtitle { margin: 5px 0 0; color: var(--text-muted); font-size: 12px; }
+    .card-body { padding: 18px 21px 21px; }
+    .label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+    .field-label { color: var(--text-soft); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .quiet-label { color: var(--text-muted); font-size: 11px; }
+    .env-editor {
+      display: block;
+      width: 100%;
+      min-height: 294px;
+      padding: 15px 16px;
+      resize: vertical;
+      border: 1px solid #263957;
+      border-radius: 11px;
+      outline: none;
+      color: #dceaff;
+      background: var(--panel-input);
+      caret-color: var(--blue-bright);
+      font: 12px/1.75 var(--mono);
+      tab-size: 2;
+      transition: border-color .16s ease, box-shadow .16s ease;
+    }
+    .env-editor::placeholder { color: #657693; }
+    .env-editor:focus { border-color: rgba(50,119,255,.82); box-shadow: 0 0 0 3px rgba(50,119,255,.13); }
+    .editor-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--text-muted); font-size: 11px; }
+    .sample-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 15px; }
+    .sample-caption { margin-right: 3px; color: var(--text-muted); font-size: 11px; }
+    .sample-btn {
+      padding: 6px 9px;
+      border: 1px solid rgba(143,213,255,.16);
+      border-radius: 7px;
+      color: #b7c9e3;
+      background: rgba(21,35,61,.53);
+      cursor: pointer;
+      font-size: 11px;
+      transition: border-color .15s ease, color .15s ease, background .15s ease;
+    }
+    .sample-btn:hover { border-color: rgba(143,213,255,.4); color: #fff; background: rgba(50,119,255,.14); }
+    .editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid rgba(143,213,255,.19);
+      border-radius: 8px;
+      color: var(--text-soft);
+      background: rgba(21,35,61,.64);
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 700;
+      transition: transform .13s ease, border-color .13s ease, background .13s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(143,213,255,.4); background: rgba(35,57,91,.72); }
+    .btn:active { transform: translateY(0); }
+    .btn svg { width: 14px; height: 14px; }
+    .btn-primary { border-color: rgba(100,164,255,.6); color: #fff; background: linear-gradient(135deg, #3277FF, #245bd0); box-shadow: 0 5px 14px rgba(50,119,255,.22); }
+    .btn-primary:hover { border-color: #9bdcff; background: linear-gradient(135deg, #4787ff, #2b67e8); }
+    .btn-subtle { border-color: transparent; background: transparent; color: var(--text-muted); }
+    .btn-subtle:hover { color: var(--text); background: rgba(143,213,255,.06); }
+    .btn-small { min-height: 30px; padding: 0 9px; font-size: 10px; }
+
+    .score-card { display: flex; flex-direction: column; }
+    .score-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .score-top .card-head { flex: 1; border: 0; padding-bottom: 10px; }
+    .score-badge { margin: 0 19px 0 0; padding: 5px 8px; border: 1px solid rgba(143,213,255,.15); border-radius: 99px; color: var(--text-muted); font-size: 10px; font-weight: 750; white-space: nowrap; }
+    .score-content { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 4px 20px 19px; text-align: center; }
+    .score-ring {
+      --score: 100;
+      --ring-color: var(--green);
+      display: grid;
+      width: 154px;
+      height: 154px;
+      margin: 0 auto 15px;
+      place-items: center;
+      border-radius: 50%;
+      background: conic-gradient(var(--ring-color) calc(var(--score) * 1%), rgba(143,213,255,.11) 0);
+      box-shadow: 0 0 32px color-mix(in srgb, var(--ring-color), transparent 83%), inset 0 0 0 1px rgba(255,255,255,.04);
+      transition: background .3s ease, box-shadow .3s ease;
+    }
+    .score-inner { display: flex; width: 132px; height: 132px; flex-direction: column; align-items: center; justify-content: center; border: 1px solid rgba(143,213,255,.1); border-radius: 50%; background: radial-gradient(circle at 50% 30%, #172844, #0d1729 68%); }
+    .score-value { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -.07em; font-variant-numeric: tabular-nums; }
+    .score-outof { margin-top: 5px; color: var(--text-muted); font-size: 10px; }
+    .score-status { margin: 0; color: var(--green); font-size: 14px; font-weight: 750; }
+    .score-note { max-width: 240px; margin: 6px 0 0; color: var(--text-muted); font-size: 11px; }
+    .metrics { display: grid; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 21px; }
+    .metric { padding: 10px 6px; border: 1px solid rgba(143,213,255,.1); border-radius: 10px; background: rgba(8,14,29,.38); }
+    .metric-value { display: block; color: var(--text); font-size: 18px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .metric-label { display: block; margin-top: 4px; color: var(--text-muted); font-size: 9px; font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }
+
+    .below-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 17px; margin-top: 17px; }
+    .findings-card, .example-card { min-height: 280px; }
+    .section-count { display: inline-grid; min-width: 22px; height: 22px; padding: 0 6px; place-items: center; border: 1px solid rgba(143,213,255,.15); border-radius: 99px; color: var(--text-soft); background: rgba(21,35,61,.6); font-size: 10px; font-weight: 750; }
+    .findings-list { display: grid; gap: 9px; }
+    .finding {
+      display: grid;
+      grid-template-columns: 28px minmax(0,1fr) auto;
+      align-items: start;
+      gap: 10px;
+      padding: 11px;
+      border: 1px solid rgba(143,213,255,.1);
+      border-radius: 10px;
+      background: rgba(8,14,29,.3);
+    }
+    .finding-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 8px; }
+    .finding-icon svg { width: 14px; height: 14px; }
+    .finding.high .finding-icon { color: var(--red); background: rgba(255,113,133,.12); }
+    .finding.medium .finding-icon { color: var(--amber); background: rgba(255,202,114,.12); }
+    .finding.low .finding-icon { color: var(--blue-bright); background: rgba(143,213,255,.1); }
+    .finding-title { margin: 0; color: var(--text); font-size: 11px; font-weight: 750; }
+    .finding-detail { margin: 3px 0 0; color: var(--text-muted); font-size: 10px; overflow-wrap: anywhere; }
+    .finding-meta { color: var(--text-muted); font: 10px var(--mono); white-space: nowrap; }
+    .empty-state { display: grid; min-height: 155px; place-content: center; justify-items: center; color: var(--text-muted); text-align: center; }
+    .empty-state svg { width: 25px; height: 25px; margin-bottom: 9px; color: rgba(143,213,255,.65); }
+    .empty-state strong { color: var(--text-soft); font-size: 12px; }
+    .empty-state span { max-width: 280px; margin-top: 4px; font-size: 11px; }
+    .example-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+    .output-editor { min-height: 168px; background: rgba(8,14,29,.68); }
+    .example-note { margin: 10px 0 0; color: var(--text-muted); font-size: 10px; }
+
+    .panel-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin: 0 0 17px; }
+    .panel-intro h2 { margin: 0; font-size: 18px; letter-spacing: -.025em; }
+    .panel-intro p { margin: 6px 0 0; color: var(--text-muted); font-size: 12px; }
+    .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .diff-column { min-width: 0; }
+    .diff-editor { min-height: 245px; }
+    .diff-editor[readonly] { color: #91a5c2; }
+    .diff-summary { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 17px 0; }
+    .diff-count { padding: 13px 15px; border: 1px solid rgba(143,213,255,.12); border-radius: 11px; background: rgba(8,14,29,.38); }
+    .diff-count strong { display: block; font-size: 21px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .diff-count span { display: block; margin-top: 5px; color: var(--text-muted); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .diff-count.missing strong { color: var(--amber); }
+    .diff-count.extra strong { color: var(--blue-bright); }
+    .diff-count.matched strong { color: var(--green); }
+    .diff-results { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+    .diff-group { min-width: 0; padding: 14px; border: 1px solid rgba(143,213,255,.11); border-radius: 12px; background: rgba(8,14,29,.3); }
+    .diff-group h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; color: var(--text-soft); font-size: 11px; }
+    .diff-keys { display: flex; flex-wrap: wrap; gap: 6px; min-height: 27px; }
+    .key-chip { padding: 4px 7px; border: 1px solid rgba(143,213,255,.13); border-radius: 6px; color: #c5d7ee; background: rgba(21,35,61,.58); font: 10px var(--mono); overflow-wrap: anywhere; }
+    .key-empty { color: var(--text-muted); font-size: 10px; }
+
+    .export-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 15px; }
+    .export-card { display: flex; min-height: 380px; flex-direction: column; }
+    .export-card .card-head { align-items: center; }
+    .file-type { display: inline-flex; align-items: center; gap: 8px; color: var(--text-soft); font-size: 12px; font-weight: 750; }
+    .file-icon { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid rgba(143,213,255,.17); border-radius: 8px; color: var(--blue-bright); background: rgba(50,119,255,.12); font: 10px var(--mono); }
+    .export-card .card-body { display: flex; flex: 1; flex-direction: column; }
+    .export-preview { flex: 1; min-height: 200px; padding: 12px; resize: vertical; border: 1px solid rgba(143,213,255,.1); border-radius: 9px; color: #b7cae4; background: rgba(8,14,29,.58); font: 10px/1.65 var(--mono); }
+    .export-preview:focus { outline: none; border-color: rgba(50,119,255,.65); }
+    .export-actions { display: flex; gap: 7px; margin-top: 11px; }
+    .export-actions .btn { flex: 1; }
+    .export-desc { margin: 0 0 11px; color: var(--text-muted); font-size: 10px; }
+    .privacy-foot { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 26px; color: #6f82a0; font-size: 10px; }
+    .privacy-foot svg { width: 13px; height: 13px; color: var(--green); }
+    .toast {
+      position: fixed;
+      z-index: 10;
+      right: 24px;
+      bottom: 24px;
+      max-width: min(420px, calc(100vw - 32px));
+      padding: 12px 15px;
+      transform: translateY(16px);
+      border: 1px solid rgba(143,213,255,.28);
+      border-radius: 10px;
+      color: var(--text);
+      background: #15233D;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+      font-size: 12px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.error { border-color: rgba(255,113,133,.55); }
+
+    @media (max-width: 900px) {
+      .grid-main { grid-template-columns: minmax(0,1.3fr) minmax(250px,.8fr); }
+      .export-grid { grid-template-columns: 1fr 1fr; }
+      .export-card:last-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 680px) {
+      .topbar { min-height: 60px; padding: 0 17px; }
+      .shell { width: calc(100% - 30px); padding: 32px 0 48px; }
+      .hero { align-items: flex-start; flex-direction: column; gap: 14px; }
+      .hero-stamp { align-items: flex-start; }
+      .grid-main, .below-grid, .diff-grid, .diff-results { grid-template-columns: 1fr; }
+      .score-card { min-height: 320px; }
+      .score-content { padding-bottom: 20px; }
+      .card-head { padding: 16px; }
+      .card-body { padding: 15px 16px 17px; }
+      .privacy-banner { padding: 12px; }
+      .env-editor { min-height: 255px; }
+      .panel-intro { flex-direction: column; gap: 12px; }
+      .diff-summary { gap: 7px; }
+      .diff-count { padding: 11px 9px; }
+      .export-grid { grid-template-columns: 1fr; }
+      .export-card:last-child { grid-column: auto; }
+      .export-card { min-height: 340px; }
+    }
+    @media (max-width: 390px) {
+      .tabs { width: 100%; }
+      .tab { flex: 1; justify-content: center; padding: 0 8px; }
+      .tab span { display: none; }
+      .editor-actions { justify-content: stretch; }
+      .editor-actions .btn { flex: 1; }
+      .finding { grid-template-columns: 26px minmax(0,1fr); }
+      .finding-meta { grid-column: 2; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="EnvGuard home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8FD5FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      </span>
+      <span class="brand-name">Env<span>Guard</span></span>
+    </a>
+    <span class="local-pill"><span class="local-dot"></span> Local-only analysis</span>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Private configuration security</p>
+        <h1 id="page-title">Keep secrets <span style="color:#8FD5FF">where they belong.</span></h1>
+        <p class="hero-copy">Audit environment files, catch exposed credentials, and create a safer <code>.env.example</code> — right here in your browser.</p>
+      </div>
+      <div class="hero-stamp"><strong>Offline-first · No dependencies</strong><span>Nothing is uploaded or persisted.</span></div>
+    </section>
+
+    <aside class="privacy-banner" aria-label="Privacy guarantee">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/></svg>
+      <div><strong>Your file stays on this device.</strong> EnvGuard makes no network requests and never writes your input to browser storage. Reports show variable names and locations only — never secret values.</div>
+    </aside>
+
+    <nav class="tabs" role="tablist" aria-label="EnvGuard workspace">
+      <button class="tab" id="tab-audit" type="button" role="tab" aria-selected="true" aria-controls="panel-audit" data-tab="audit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/><path d="m14 3 7 7"/><path d="M14 3v7h7"/><path d="m8 15 2 2 5-5"/></svg><span>Audit</span>
+      </button>
+      <button class="tab" id="tab-diff" type="button" role="tab" aria-selected="false" aria-controls="panel-diff" data-tab="diff">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18"/><path d="M17 3v18"/><path d="M3 7h8"/><path d="M13 17h8"/><path d="m8 4 3 3-3 3"/><path d="m16 14-3 3 3 3"/></svg><span>Two-way Diff</span>
+      </button>
+      <button class="tab" id="tab-export" type="button" role="tab" aria-selected="false" aria-controls="panel-export" data-tab="export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span>Copy &amp; Download</span>
+      </button>
+    </nav>
+
+    <section class="tab-panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
+      <div class="grid-main">
+        <article class="card">
+          <div class="card-head">
+            <div><h2 class="card-title">Environment file</h2><p class="card-subtitle">Paste a .env file to scan it locally as you type.</p></div>
+            <span class="section-count" id="line-count" aria-label="Line count">0 lines</span>
+          </div>
+          <div class="card-body">
+            <div class="label-row"><label class="field-label" for="env-input">.env contents</label><span class="quiet-label">Values stay in this tab only</span></div>
+            <textarea id="env-input" class="env-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Paste environment file contents" placeholder="# Paste your .env contents here&#10;APP_ENV=development&#10;PORT=3000&#10;API_KEY=your-key-goes-here"></textarea>
+            <div class="editor-foot"><span>Supports export KEY=value, quoted values, and comments</span><span id="char-count">0 characters</span></div>
+            <div class="sample-row" aria-label="Sample presets">
+              <span class="sample-caption">Try a sample:</span>
+              <button class="sample-btn" type="button" data-sample="starter">Starter app</button>
+              <button class="sample-btn" type="button" data-sample="database">Database app</button>
+              <button class="sample-btn" type="button" data-sample="security">Secret scan demo</button>
+            </div>
+            <div class="editor-actions">
+              <button class="btn btn-subtle" type="button" id="clear-btn">Clear</button>
+              <button class="btn btn-primary" type="button" id="analyze-btn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/><path d="m8 11 2 2 4-4"/></svg>Analyze now
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <article class="card score-card" aria-labelledby="score-heading">
+          <div class="score-top">
+            <div class="card-head"><div><h2 class="card-title" id="score-heading">Security Health Score</h2><p class="card-subtitle">A live snapshot of detected risks</p></div></div>
+            <span class="score-badge" id="score-badge">READY</span>
+          </div>
+          <div class="score-content">
+            <div class="score-ring" id="score-ring" role="img" aria-label="Security health score 100 out of 100">
+              <div class="score-inner"><span class="score-value" id="score-value">100</span><span class="score-outof">OUT OF 100</span></div>
+            </div>
+            <p class="score-status" id="score-status">Looking good</p>
+            <p class="score-note" id="score-note">Paste a file to start your private audit.</p>
+            <div class="metrics" aria-label="Scan summary">
+              <div class="metric"><span class="metric-value" id="metric-vars">0</span><span class="metric-label">Variables</span></div>
+              <div class="metric"><span class="metric-value" id="metric-secrets">0</span><span class="metric-label">Detections</span></div>
+              <div class="metric"><span class="metric-value" id="metric-issues">0</span><span class="metric-label">Issues</span></div>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div class="below-grid">
+        <article class="card findings-card">
+          <div class="card-head"><div><h2 class="card-title">Audit findings</h2><p class="card-subtitle">Sensitive values are never echoed in results.</p></div><span class="section-count" id="finding-count">0</span></div>
+          <div class="card-body"><div class="findings-list" id="findings-list" aria-live="polite"></div></div>
+        </article>
+        <article class="card example-card">
+          <div class="card-head">
+            <div><h2 class="card-title">Safe .env.example</h2><p class="card-subtitle">Secret values are replaced; comments are retained.</p></div>
+            <button type="button" class="btn btn-primary btn-small" id="generate-example">Generate</button>
+          </div>
+          <div class="card-body">
+            <div class="label-row"><label class="field-label" for="example-output">Generated template</label><span class="quiet-label">Secret-free export</span></div>
+            <textarea id="example-output" class="env-editor output-editor" spellcheck="false" readonly aria-label="Generated safe environment example" placeholder="Your safe .env.example will appear here."></textarea>
+            <p class="example-note">Original comments and safe settings are kept. Sensitive fields receive type-aware placeholders; unsupported lines are omitted.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-diff" role="tabpanel" aria-labelledby="tab-diff" hidden>
+      <div class="panel-intro">
+        <div><h2>Compare environment keys</h2><p>Find variables missing from the example, example-only keys, and keys present in both files. Values are not shown.</p></div>
+        <button type="button" class="btn btn-primary" id="diff-use-generated">Use generated example</button>
+      </div>
+      <div class="diff-grid">
+        <div class="diff-column">
+          <div class="label-row"><label class="field-label" for="diff-env">.env · current configuration</label><span class="quiet-label">Synced from Audit</span></div>
+          <textarea id="diff-env" class="env-editor diff-editor" spellcheck="false" readonly aria-label="Current environment contents for key comparison"></textarea>
+        </div>
+        <div class="diff-column">
+          <div class="label-row"><label class="field-label" for="diff-example">.env.example · template</label><span class="quiet-label">Paste or edit locally</span></div>
+          <textarea id="diff-example" class="env-editor diff-editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Environment example contents for key comparison" placeholder="# Paste your .env.example here, or use the generated version."></textarea>
+        </div>
+      </div>
+      <div class="diff-summary" aria-label="Comparison counts">
+        <div class="diff-count missing"><strong id="diff-missing-count">0</strong><span>Missing from example</span></div>
+        <div class="diff-count extra"><strong id="diff-extra-count">0</strong><span>Only in example</span></div>
+        <div class="diff-count matched"><strong id="diff-matched-count">0</strong><span>Matched keys</span></div>
+      </div>
+      <div class="diff-results">
+        <article class="diff-group"><h3>Missing from .env.example <span class="section-count" id="diff-missing-badge">0</span></h3><div class="diff-keys" id="diff-missing"></div></article>
+        <article class="diff-group"><h3>Only in .env.example <span class="section-count" id="diff-extra-badge">0</span></h3><div class="diff-keys" id="diff-extra"></div></article>
+        <article class="diff-group"><h3>Present in both <span class="section-count" id="diff-matched-badge">0</span></h3><div class="diff-keys" id="diff-matched"></div></article>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" hidden>
+      <div class="panel-intro"><div><h2>Export safe, useful artifacts</h2><p>Exports omit original secret values. JSON contains metadata only; the declaration file lists variable names and types.</p></div></div>
+      <div class="export-grid">
+        <article class="card export-card">
+          <div class="card-head"><div class="file-type"><span class="file-icon">ENV</span>.env.example</div><span class="section-count">TEMPLATE</span></div>
+          <div class="card-body"><p class="export-desc">A shareable template with secret fields replaced by safe placeholders.</p><textarea id="export-example" class="export-preview" spellcheck="false" readonly aria-label="Safe environment example export"></textarea><div class="export-actions"><button class="btn" type="button" data-copy="example">Copy</button><button class="btn btn-primary" type="button" data-download="example">Download</button></div></div>
+        </article>
+        <article class="card export-card">
+          <div class="card-head"><div class="file-type"><span class="file-icon">{ }</span>envguard-report.json</div><span class="section-count">METADATA</span></div>
+          <div class="card-body"><p class="export-desc">Score, keys, and finding locations. No environment values are included.</p><textarea id="export-json" class="export-preview" spellcheck="false" readonly aria-label="Sanitized JSON report export"></textarea><div class="export-actions"><button class="btn" type="button" data-copy="json">Copy</button><button class="btn btn-primary" type="button" data-download="json">Download</button></div></div>
+        </article>
+        <article class="card export-card">
+          <div class="card-head"><div class="file-type"><span class="file-icon">TS</span>env.d.ts</div><span class="section-count">TYPES</span></div>
+          <div class="card-body"><p class="export-desc">TypeScript ProcessEnv declarations for the keys in your file.</p><textarea id="export-types" class="export-preview" spellcheck="false" readonly aria-label="TypeScript environment type declaration export"></textarea><div class="export-actions"><button class="btn" type="button" data-copy="types">Copy</button><button class="btn btn-primary" type="button" data-download="types">Download</button></div></div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="privacy-foot">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+      Offline by design · no analytics · no third-party scripts · no browser storage
+    </footer>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    "use strict";
+
+    const SECRET_PATTERNS = [
+      { code: "aws-access-key", label: "AWS access key ID", severity: "high", regex: /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/ },
+      { code: "stripe-secret", label: "Stripe secret or restricted key", severity: "high", regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}\b/ },
+      { code: "github-token", label: "GitHub token", severity: "high", regex: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/ },
+      { code: "anthropic-key", label: "Anthropic API key", severity: "high", regex: /\bsk-ant-[A-Za-z0-9_-]{12,}\b/ },
+      { code: "openai-key", label: "OpenAI API key", severity: "high", regex: /\bsk-(?!ant-)(?:(?:proj|svcacct)-)?[A-Za-z0-9_-]{20,}\b/ },
+      { code: "jwt", label: "JWT-shaped token", severity: "high", regex: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/ },
+      { code: "private-key", label: "Private key material", severity: "high", regex: /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i },
+      { code: "database-url", label: "Database URL contains a password", severity: "high", regex: /\b(?:jdbc:)?(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss):\/\/[^:/@\s]+:[^@/\s]+@/i }
+    ];
+
+    const SENSITIVE_KEY = /(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY|CLIENT[_-]?SECRET|CREDENTIAL|SIGNING[_-]?KEY|DATABASE[_-]?(?:URL|URI)|DB[_-]?(?:URL|URI)|AWS_SECRET)/i;
+    const ASSIGNMENT = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/;
+    const state = { envText: "", exampleText: "", generated: "", parsed: null, findings: [], toastTimer: 0 };
+
+    function splitValueAndComment(raw) {
+      let quote = "";
+      let escaped = false;
+      for (let i = 0; i < raw.length; i += 1) {
+        const ch = raw[i];
+        if (escaped) { escaped = false; continue; }
+        if (ch === "\\" && quote === '"') { escaped = true; continue; }
+        if ((ch === '"' || ch === "'") && (!quote || quote === ch)) { quote = quote ? "" : ch; continue; }
+        if (ch === "#" && !quote && (i === 0 || /\s/.test(raw[i - 1]))) {
+          return { value: raw.slice(0, i), comment: raw.slice(i) };
+        }
+      }
+      return { value: raw, comment: "" };
+    }
+
+    function parseEnv(text) {
+      const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/);
+      const records = [];
+      const errors = [];
+      const pemLines = new Map();
+      let inPem = false;
+      let pemOwner = "";
+
+      lines.forEach((line, index) => {
+        const lineNumber = index + 1;
+        if (inPem) {
+          if (pemOwner) pemLines.set(lineNumber, pemOwner);
+          if (/-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(line)) {
+            inPem = false;
+            pemOwner = "";
+          }
+          return;
+        }
+
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith("#")) return;
+        const match = ASSIGNMENT.exec(line);
+        if (!match) {
+          if (/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(line)) {
+            inPem = true;
+            return;
+          }
+          errors.push({ line: lineNumber, type: "syntax" });
+          return;
+        }
+
+        const key = match[1];
+        const split = splitValueAndComment(match[2]);
+        const rawValue = split.value.trim();
+        const startsQuote = rawValue.startsWith('"') || rawValue.startsWith("'");
+        const quote = startsQuote ? rawValue[0] : "";
+        const closesQuote = quote && rawValue.endsWith(quote) && rawValue.length >= 2;
+        const beginsPem = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(rawValue);
+        const quoteError = startsQuote && !closesQuote && !beginsPem || (!startsQuote && /["']\s*$/.test(rawValue));
+        let value = rawValue;
+        if (closesQuote) value = rawValue.slice(1, -1);
+        else if (startsQuote) value = rawValue.slice(1);
+
+        const empty = value.trim() === "";
+        const record = {
+          key, line: lineNumber, value, rawValue, quote: closesQuote ? quote : "",
+          comment: split.comment, empty, quoteError, duplicate: false
+        };
+        records.push(record);
+        if (quoteError) errors.push({ line: lineNumber, type: "quotes", key });
+
+        if (beginsPem && !/-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(rawValue)) {
+          inPem = true;
+          pemOwner = key;
+        }
+      });
+
+      const occurrences = new Map();
+      records.forEach(record => {
+        const count = occurrences.get(record.key) || 0;
+        if (count > 0) record.duplicate = true;
+        occurrences.set(record.key, count + 1);
+      });
+      return { lines, records, errors, pemLines };
+    }
+
+    function isPlaceholder(value) {
+      const text = String(value || "").trim();
+      if (!text) return false;
+      return /(?:<[^>]+>|replace[-_ ]?(?:with|me)|change[-_ ]?me|your[-_ ]|example|sample|placeholder|todo|dummy|not[-_ ]?real)/i.test(text);
+    }
+
+    function shannonEntropy(value) {
+      const text = String(value || "");
+      if (!text.length) return 0;
+      const counts = new Map();
+      for (const char of text) counts.set(char, (counts.get(char) || 0) + 1);
+      let entropy = 0;
+      counts.forEach(count => {
+        const probability = count / text.length;
+        entropy -= probability * Math.log2(probability);
+      });
+      return entropy;
+    }
+
+    function looksLikeOpaqueSecret(value) {
+      const text = String(value || "").trim().replace(/^["']|["']$/g, "");
+      return text.length >= 32 && !isPlaceholder(text) && /[A-Za-z]/.test(text) && /\d/.test(text) && shannonEntropy(text) >= 4.15;
+    }
+
+    function scanEnv(parsed) {
+      const findings = [];
+      const seen = new Set();
+      const recordByLine = new Map(parsed.records.map(record => [record.line, record]));
+      const add = (code, title, detail, line, key, severity) => {
+        const identity = `${code}:${line}:${key || ""}`;
+        if (seen.has(identity)) return;
+        seen.add(identity);
+        findings.push({ code, title, detail, line, key: key || "", severity });
+      };
+
+      parsed.errors.forEach(error => {
+        add(error.type, error.type === "quotes" ? "Unbalanced quotes" : "Unrecognized syntax",
+          error.type === "quotes" ? "Check that the value has matching quote marks." : "Expected KEY=value or a comment line.",
+          error.line, error.key || "", "medium");
+      });
+
+      parsed.records.forEach(record => {
+        if (record.duplicate) add("duplicate", "Duplicate variable", "This key is assigned more than once; later values may override earlier ones.", record.line, record.key, "medium");
+        if (record.empty) add("empty", "Empty value", "This variable has no value assigned.", record.line, record.key, "low");
+        if (SENSITIVE_KEY.test(record.key) && !record.empty) {
+          add("sensitive-name", "Sensitive variable name", "Review this value and keep real credentials in a secret manager.", record.line, record.key, "low");
+        }
+        if (looksLikeOpaqueSecret(record.value)) {
+          add("opaque-secret", "High-entropy value", "This value resembles an opaque credential or token.", record.line, record.key, "high");
+        }
+      });
+
+      parsed.lines.forEach((line, index) => {
+        const lineNumber = index + 1;
+        const record = recordByLine.get(lineNumber);
+        const pemKey = parsed.pemLines.get(lineNumber) || "";
+        const key = record ? record.key : pemKey;
+        SECRET_PATTERNS.forEach(pattern => {
+          if (pattern.regex.test(line)) add(pattern.code, pattern.label, "A known credential pattern was detected. Rotate it if it was exposed.", lineNumber, key, pattern.severity);
+        });
+      });
+      return findings.sort((a, b) => a.line - b.line || a.title.localeCompare(b.title));
+    }
+
+    function scoreFor(findings) {
+      const cost = findings.reduce((total, finding) => {
+        if (finding.severity === "high") return total + 18;
+        if (finding.severity === "medium") return total + 9;
+        return total + 4;
+      }, 0);
+      return Math.max(0, 100 - cost);
+    }
+
+    function inferType(key, value) {
+      const text = String(value || "").trim().replace(/^["']|["']$/g, "");
+      if (/^(?:true|false)$/i.test(text) || /^(?:IS_|HAS_|ENABLE|DISABLE|FEATURE_)/i.test(key)) return "boolean";
+      if (/^-?\d+(?:\.\d+)?$/.test(text) || /(?:PORT|COUNT|LIMIT|TIMEOUT|SIZE|RETRIES|WORKERS)$/i.test(key)) return "number";
+      if (/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(text) || /EMAIL/i.test(key)) return "email";
+      if (/^(?:https?|wss?):\/\//i.test(text) || /(?:URL|URI)$/i.test(key)) return "url";
+      if (/^[\[{]/.test(text)) return "json";
+      return "string";
+    }
+
+    function placeholderFor(key, value) {
+      const type = inferType(key, value);
+      if (/(?:DATABASE|DB)[_-]?(?:URL|URI)/i.test(key) || /^(?:jdbc:)?(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss):\/\//i.test(value)) {
+        const scheme = String(value || "").match(/^((?:jdbc:)?(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss):\/\/)/i);
+        return `${scheme ? scheme[1] : "postgresql://"}<USER>:<PASSWORD>@<HOST>:<PORT>/<DATABASE>`;
+      }
+      if (type === "boolean") return "false";
+      if (type === "number") return "0";
+      if (type === "email") return "user@example.com";
+      if (type === "url") return "https://example.com";
+      if (type === "json") return "{}";
+      const suffix = String(key).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "value";
+      return `replace-with-${suffix}`;
+    }
+
+    function scrubComment(text) {
+      let safe = String(text || "");
+      SECRET_PATTERNS.forEach(pattern => {
+        const regex = new RegExp(pattern.regex.source, `${pattern.regex.flags}g`);
+        safe = safe.replace(regex, "[REDACTED]");
+      });
+      safe = safe.replace(/([A-Za-z_][A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|PRIVATE[_-]?KEY)[A-Za-z0-9_]*\s*[=:]\s*)[^\s,#]+/gi, "$1[REDACTED]");
+      safe = safe.replace(/\b[A-Za-z0-9_+/=-]{36,}\b/g, "[REDACTED]");
+      return safe;
+    }
+
+    function makeSafeExample(parsed) {
+      if (!parsed || !parsed.lines.length || parsed.lines.every(line => !line.trim())) return "";
+      const recordByLine = new Map(parsed.records.map(record => [record.line, record]));
+      const output = [];
+      let inPem = false;
+
+      parsed.lines.forEach((line, index) => {
+        const lineNumber = index + 1;
+        if (inPem) {
+          if (/-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(line)) inPem = false;
+          return;
+        }
+        if (!line.trim()) { output.push(""); return; }
+        if (/^\s*#/.test(line)) { output.push(scrubComment(line)); return; }
+        const record = recordByLine.get(lineNumber);
+        if (!record) {
+          if (/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(line)) inPem = true;
+          output.push(`# Skipped unsupported input on line ${lineNumber}`);
+          return;
+        }
+        const beginsPem = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(record.rawValue);
+        const secretPattern = SECRET_PATTERNS.some(pattern => pattern.regex.test(record.value));
+        const redact = record.empty || record.quoteError || SENSITIVE_KEY.test(record.key) || secretPattern || looksLikeOpaqueSecret(record.value);
+        const value = redact ? placeholderFor(record.key, record.value) : record.value;
+        const quotedValue = record.quote ? `${record.quote}${value}${record.quote}` : value;
+        let inlineComment = record.comment ? ` ${scrubComment(record.comment.trim())}` : "";
+        const prefix = line.slice(0, line.indexOf("=") + 1);
+        const whitespace = (line.slice(line.indexOf("=") + 1).match(/^\s*/) || [""])[0];
+        output.push(`${prefix}${whitespace}${quotedValue}${inlineComment}`);
+        if (beginsPem && !/-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----/i.test(record.rawValue)) inPem = true;
+      });
+      return output.join("\n");
+    }
+
+    function uniqueKeys(parsed) {
+      return [...new Set(parsed.records.map(record => record.key))].sort((a, b) => a.localeCompare(b));
+    }
+
+    function compareKeys(envText, exampleText) {
+      const envKeys = uniqueKeys(parseEnv(envText));
+      const exampleKeys = uniqueKeys(parseEnv(exampleText));
+      const exampleSet = new Set(exampleKeys);
+      const envSet = new Set(envKeys);
+      return {
+        missing: envKeys.filter(key => !exampleSet.has(key)),
+        extra: exampleKeys.filter(key => !envSet.has(key)),
+        matched: envKeys.filter(key => exampleSet.has(key))
+      };
+    }
+
+    function htmlEscape(value) {
+      return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+
+    function formatCount(value, singular, plural) {
+      return `${value} ${value === 1 ? singular : plural}`;
+    }
+
+    function jsonReport(parsed, findings, score) {
+      const variables = parsed.records.map(record => ({
+        key: record.key,
+        line: record.line,
+        type: inferType(record.key, record.value),
+        empty: record.empty,
+        duplicate: record.duplicate
+      }));
+      return JSON.stringify({
+        tool: "EnvGuard",
+        reportVersion: 1,
+        score,
+        summary: {
+          variableAssignments: variables.length,
+          uniqueVariables: uniqueKeys(parsed).length,
+          detections: findings.filter(finding => finding.severity === "high").length,
+          issues: findings.length
+        },
+        variables,
+        findings: findings.map(({ code, title, detail, line, key, severity }) => ({ code, title, detail, line, key, severity }))
+      }, null, 2);
+    }
+
+    function typeDeclaration(parsed) {
+      const types = new Map();
+      parsed.records.forEach(record => {
+        if (!types.has(record.key)) types.set(record.key, inferType(record.key, record.value));
+      });
+      if (!types.size) return "// EnvGuard: paste an .env file to generate declarations.\n";
+      const rows = [...types.entries()].sort(([a], [b]) => a.localeCompare(b))
+        .map(([key]) => `    ${JSON.stringify(key)}?: string;`).join("\n");
+      return `// Generated by EnvGuard. Environment variable values are always strings.\nexport {};\n\ndeclare global {\n  namespace NodeJS {\n    interface ProcessEnv {\n${rows}\n    }\n  }\n}\n`;
+    }
+
+    function getEl(id) { return document.getElementById(id); }
+
+    function renderFindings(findings) {
+      const list = getEl("findings-list");
+      getEl("finding-count").textContent = String(findings.length);
+      if (!findings.length) {
+        const empty = state.envText.trim()
+          ? '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><strong>No audit findings</strong><span>No known credential patterns, duplicate keys, empty values, or syntax issues were found.</span></div>'
+          : '<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v5c0 4.5-2.8 7.7-7 10-4.2-2.3-7-5.5-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg><strong>Ready for a private scan</strong><span>Paste a file or choose a sample preset to begin. Values never appear in these results.</span></div>';
+        list.innerHTML = empty;
+        return;
+      }
+      list.innerHTML = findings.map(finding => {
+        const icon = finding.severity === "high"
+          ? '<path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 16h.01"/>'
+          : finding.severity === "medium"
+            ? '<path d="M12 3 2.8 19h18.4L12 3Z"/><path d="M12 9v4"/><path d="M12 16h.01"/>'
+            : '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>';
+        const keyLabel = finding.key ? ` · ${htmlEscape(finding.key)}` : "";
+        return `<div class="finding ${finding.severity}"><span class="finding-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span><div><p class="finding-title">${htmlEscape(finding.title)}${keyLabel}</p><p class="finding-detail">${htmlEscape(finding.detail)}</p></div><span class="finding-meta">L${finding.line}</span></div>`;
+      }).join("");
+    }
+
+    function renderDiff() {
+      const diff = compareKeys(getEl("env-input").value, getEl("diff-example").value);
+      const groups = [
+        ["missing", diff.missing],
+        ["extra", diff.extra],
+        ["matched", diff.matched]
+      ];
+      groups.forEach(([name, keys]) => {
+        getEl(`diff-${name}-count`).textContent = String(keys.length);
+        getEl(`diff-${name}-badge`).textContent = String(keys.length);
+        getEl(`diff-${name}`).innerHTML = keys.length
+          ? keys.map(key => `<span class="key-chip">${htmlEscape(key)}</span>`).join("")
+          : '<span class="key-empty">No keys</span>';
+      });
+    }
+
+    function severityColor(score) {
+      if (score >= 85) return "var(--green)";
+      if (score >= 60) return "var(--amber)";
+      return "var(--red)";
+    }
+
+    function refresh() {
+      state.envText = getEl("env-input").value;
+      state.parsed = parseEnv(state.envText);
+      state.findings = scanEnv(state.parsed);
+      state.generated = makeSafeExample(state.parsed);
+      const score = scoreFor(state.findings);
+      const color = severityColor(score);
+      const ring = getEl("score-ring");
+      ring.style.setProperty("--score", String(score));
+      ring.style.setProperty("--ring-color", color);
+      ring.setAttribute("aria-label", `Security health score ${score} out of 100`);
+      getEl("score-value").textContent = String(score);
+      getEl("score-status").textContent = score >= 85 ? "Looking good" : score >= 60 ? "Needs attention" : "High risk";
+      getEl("score-status").style.color = color;
+      getEl("score-note").textContent = state.envText.trim()
+        ? (state.findings.length ? "Review each finding and rotate exposed credentials." : "No known risks found. Keep using least-privilege credentials.")
+        : "Paste a file to start your private audit.";
+      getEl("score-badge").textContent = state.envText.trim() ? "SCANNED" : "READY";
+      getEl("score-badge").style.color = state.envText.trim() ? color : "";
+      getEl("metric-vars").textContent = String(state.parsed.records.length);
+      getEl("metric-secrets").textContent = String(state.findings.filter(finding => finding.severity === "high").length);
+      getEl("metric-issues").textContent = String(state.findings.length);
+      getEl("line-count").textContent = formatCount(state.envText ? state.envText.split(/\r?\n/).length : 0, "line", "lines");
+      getEl("char-count").textContent = formatCount(state.envText.length, "character", "characters");
+      getEl("example-output").value = state.generated;
+      getEl("export-example").value = state.generated;
+      getEl("export-json").value = jsonReport(state.parsed, state.findings, score);
+      getEl("export-types").value = typeDeclaration(state.parsed);
+      getEl("diff-env").value = state.envText;
+      if (!state.exampleManuallyEdited) {
+        getEl("diff-example").value = state.generated;
+        state.exampleText = state.generated;
+      }
+      renderFindings(state.findings);
+      renderDiff();
+    }
+
+    function showToast(message, isError) {
+      const toast = getEl("toast");
+      toast.textContent = message;
+      toast.classList.toggle("error", Boolean(isError));
+      toast.classList.add("show");
+      window.clearTimeout(state.toastTimer);
+      state.toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2800);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll("[data-tab]").forEach(button => {
+        const active = button.dataset.tab === name;
+        button.setAttribute("aria-selected", String(active));
+        getEl(`panel-${button.dataset.tab}`).hidden = !active;
+      });
+      if (name === "diff") renderDiff();
+    }
+
+    function sampleText(name) {
+      const samples = {
+        starter: `# A small, harmless local configuration\nAPP_NAME=EnvGuard Demo\nNODE_ENV=development\nPORT=3000\nFEATURE_BETA=false\nLOG_LEVEL=info\n`,
+        database: `# Synthetic values for trying the parser — not real credentials\nAPP_ENV=development\nDATABASE_URL=postgresql://demo:sample-password@localhost:5432/envguard_demo\nDB_POOL_SIZE=10\nREDIS_URL=redis://localhost:6379/0\n`,
+        security: `# All credential-looking values below are fake scanner fixtures\nAWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE\nAWS_SECRET_ACCESS_KEY=EXAMPLE_NOT_A_REAL_AWS_SECRET_VALUE\nSTRIPE_SECRET_KEY=sk_test_1234567890abcdefghijklmnop\nGITHUB_TOKEN=ghp_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nOPENAI_API_KEY=sk-proj-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX\nANTHROPIC_API_KEY=sk-ant-api03-XXXXXXXXXXXXXXXXXXXXXXXX\nSESSION_JWT=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.signatureplaceholder123\nDATABASE_URL=postgresql://demo:sample-password@localhost:5432/envguard_demo\nPRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nFAKE_KEY_MATERIAL_NOT_A_REAL_KEY\n-----END PRIVATE KEY-----"\nDUPLICATE_KEY=first\nDUPLICATE_KEY=second\nEMPTY_VALUE=\nBROKEN LINE\n`
+      };
+      return samples[name] || "";
+    }
+
+    function generateExampleNow() {
+      state.exampleManuallyEdited = false;
+      refresh();
+      showToast("Safe .env.example generated. Secret values were replaced.");
+    }
+
+    function exportText(kind) {
+      if (kind === "example") return getEl("export-example").value;
+      if (kind === "json") return getEl("export-json").value;
+      if (kind === "types") return getEl("export-types").value;
+      throw new Error("Unknown export format.");
+    }
+
+    async function copyText(text, label) {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+        } else {
+          const temporary = document.createElement("textarea");
+          temporary.value = text;
+          temporary.setAttribute("readonly", "");
+          temporary.style.position = "fixed";
+          temporary.style.left = "-10000px";
+          document.body.appendChild(temporary);
+          temporary.select();
+          const copied = document.execCommand("copy");
+          temporary.remove();
+          if (!copied) throw new Error("Clipboard access is unavailable in this browser.");
+        }
+        showToast(`${label} copied to clipboard.`);
+      } catch (error) {
+        showToast(`Could not copy ${label}: ${error.message}`, true);
+      }
+    }
+
+    function downloadText(text, filename, mimeType) {
+      try {
+        const blob = new Blob([text], { type: `${mimeType};charset=utf-8` });
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = objectUrl;
+        link.download = filename;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        showToast(`${filename} download started.`);
+      } catch (error) {
+        showToast(`Could not download ${filename}: ${error.message}`, true);
+      }
+    }
+
+    document.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => switchTab(button.dataset.tab)));
+    document.querySelectorAll("[data-sample]").forEach(button => button.addEventListener("click", () => {
+      getEl("env-input").value = sampleText(button.dataset.sample);
+      state.exampleManuallyEdited = false;
+      refresh();
+      showToast("Synthetic sample loaded locally.");
+    }));
+    getEl("env-input").addEventListener("input", () => {
+      state.exampleManuallyEdited = false;
+      refresh();
+    });
+    getEl("diff-example").addEventListener("input", event => {
+      state.exampleManuallyEdited = true;
+      state.exampleText = event.target.value;
+      renderDiff();
+    });
+    getEl("analyze-btn").addEventListener("click", () => {
+      refresh();
+      showToast("Local audit complete. No values were sent or stored.");
+    });
+    getEl("generate-example").addEventListener("click", generateExampleNow);
+    getEl("diff-use-generated").addEventListener("click", () => {
+      state.exampleManuallyEdited = false;
+      refresh();
+      switchTab("diff");
+      showToast("Generated safe template loaded into the diff.");
+    });
+    getEl("clear-btn").addEventListener("click", () => {
+      getEl("env-input").value = "";
+      getEl("diff-example").value = "";
+      state.exampleManuallyEdited = false;
+      refresh();
+      showToast("Input cleared from this page.");
+    });
+    document.querySelectorAll("[data-copy]").forEach(button => button.addEventListener("click", () => {
+      const kind = button.dataset.copy;
+      const label = kind === "example" ? ".env.example" : kind === "json" ? "JSON report" : "env.d.ts";
+      copyText(exportText(kind), label);
+    }));
+    document.querySelectorAll("[data-download]").forEach(button => button.addEventListener("click", () => {
+      const kind = button.dataset.download;
+      const config = {
+        example: [".env.example", "text/plain"],
+        json: ["envguard-report.json", "application/json"],
+        types: ["env.d.ts", "text/plain"]
+      }[kind];
+      downloadText(exportText(kind), config[0], config[1]);
+    }));
+
+    refresh();
+  </script>
+</body>
+</html>
